@@ -38,7 +38,6 @@ export async function startConversationMessage(
       agent: { name: player.name, identity: agent.identity, plan: agent.plan },
       otherPlayer: { name: otherPlayer.name },
       conversationHistory: [],
-      memories: [],
     }, agent.webhookAuthToken);
   }
 
@@ -139,7 +138,6 @@ export async function continueConversationMessage(
       agent: { name: player.name, identity: agent.identity, plan: agent.plan },
       otherPlayer: { name: otherPlayer.name },
       conversationHistory: history,
-      memories: [],
     }, agent.webhookAuthToken);
   }
 
@@ -231,7 +229,6 @@ export async function leaveConversationMessage(
       agent: { name: player.name, identity: agent.identity, plan: agent.plan },
       otherPlayer: { name: otherPlayer.name },
       conversationHistory: history,
-      memories: [],
     }, agent.webhookAuthToken);
   }
 

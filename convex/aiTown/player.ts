@@ -188,11 +188,11 @@ export class Player {
       }
     }
     let position;
-    // Demo: humans spawn near a managed agent (Ada) if one exists
+    // Demo: humans spawn near the demo agent (Ada) if one exists
     if (tokenIdentifier) {
       for (const agent of game.world.agents.values()) {
         const desc = game.agentDescriptions.get(agent.id);
-        if (desc?.type === 'managed') {
+        if (desc?.type === 'demo') {
           const agentPlayer = game.world.players.get(agent.playerId);
           if (agentPlayer) {
             // Try positions within 3 tiles of Ada

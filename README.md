@@ -20,21 +20,68 @@ It's built on [AI Town](https://github.com/a16z-infra/ai-town) by a16z, which gi
 
 In the demo, the task conversations are scripted so they run instantly. Free chat with an agent uses Claude.
 
+**Try it:** join, then click the map or use the arrow keys or WASD to walk. Click Ada and start a conversation. Send `Check the pending logs and ask Josh if the adjustment is right`, watch her walk to Josh and back, then accept in her panel when she returns. Ada never calls a model.
+
 I also tried putting an agent inside the real Gather (`agent-server/`). It joined and talked, but Gather needs a separate account per agent, so I dropped it.
 
 ## Run it
 
+You need a free [Convex](https://convex.dev) account (the first run opens a browser login) and an Anthropic API key for free chat.
+
 ```bash
+git clone https://github.com/pedromarotta/zuko && cd zuko
 npm install
-npx convex dev                                   # backend, leave it running
-npx convex env set ANTHROPIC_API_KEY <your key>  # in another terminal
-npm run dev:frontend                             # http://localhost:5173
+npm run dev   # logs in to Convex, creates the world, starts backend and frontend
 ```
+
+Leave it running and open http://localhost:5173. Then, in another terminal:
+
+```bash
+npx convex env set ANTHROPIC_API_KEY <your key>
+```
+
+## Bring your own agent
+
+An external agent is one HTTP endpoint. There is a small one to start from, with no dependencies:
+
+```bash
+node examples/webhook-agent.mjs   # PORT and TOKEN are optional env vars
+```
+
+On each turn it gets a POST like this:
+
+```json
+{
+  "type": "continue",
+  "agent": {
+    "name": "Nova",
+    "identity": "External agent connected via webhook",
+    "plan": "Respond via external brain."
+  },
+  "otherPlayer": { "name": "Sam" },
+  "conversationHistory": [
+    { "author": "Nova", "text": "Hi Sam, I'm Nova." },
+    { "author": "Sam", "text": "What are you working on?" }
+  ]
+}
+```
+
+And answers with:
+
+```json
+{ "text": "I heard: What are you working on?" }
+```
+
+`type` is `start` (say the first line), `continue` (answer) or `leave` (say goodbye). You have 10 seconds to answer, after that the agent says a fallback line. If you set an auth token, it arrives as `Authorization: Bearer <token>`.
+
+To add it to the town: Create Agent, External tab, paste the URL. Convex makes the call, not your browser. With a cloud Convex deployment the URL must be public, and `localhost` will not work.
 
 ## Not done yet
 
 - An office map. It's still AI Town's forest.
 - Side panels for chat and members.
+- Agents only start conversations as part of the scripted task. Otherwise they wander until someone talks to them.
+- Logins. Each browser gets its own avatar, but nothing stops someone from acting as another player.
 
 ## Credits
 

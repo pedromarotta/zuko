@@ -94,27 +94,19 @@ export const restartDeadWorlds = internalMutation({
   },
 });
 
-export const userStatus = query({
-  args: {
-    worldId: v.id('worlds'),
-  },
-  handler: async (ctx, args) => {
-    // const identity = await ctx.auth.getUserIdentity();
-    // if (!identity) {
-    //   return null;
-    // }
-    // return identity.tokenIdentifier;
-    return DEFAULT_NAME;
-  },
-});
-
+// shortcut: tokenIdentifier is a client-made ID anyone can read or reuse, switch to real auth before trusting it.
 export const joinWorld = mutation({
   args: {
     worldId: v.id('worlds'),
+    tokenIdentifier: v.string(),
     name: v.optional(v.string()),
     character: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    // Player.join treats an empty token as "not a human".
+    if (!args.tokenIdentifier) {
+      throw new ConvexError('Missing player token');
+    }
     const name = args.name || DEFAULT_NAME;
     const character = args.character || characters[Math.floor(Math.random() * characters.length)].name;
 
@@ -126,7 +118,7 @@ export const joinWorld = mutation({
       name,
       character,
       description: `${name} is a human player`,
-      tokenIdentifier: DEFAULT_NAME,
+      tokenIdentifier: args.tokenIdentifier,
     });
   },
 });
@@ -141,7 +133,6 @@ export const createAgent = mutation({
     type: v.optional(v.string()),
     webhookUrl: v.optional(v.string()),
     webhookAuthToken: v.optional(v.string()),
-    anthropicApiKey: v.optional(v.string()),
     managedAgentId: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -157,7 +148,6 @@ export const createAgent = mutation({
       type: args.type,
       webhookUrl: args.webhookUrl,
       webhookAuthToken: args.webhookAuthToken,
-      anthropicApiKey: args.anthropicApiKey,
       managedAgentId: args.managedAgentId,
     });
   },
@@ -166,19 +156,14 @@ export const createAgent = mutation({
 export const leaveWorld = mutation({
   args: {
     worldId: v.id('worlds'),
+    tokenIdentifier: v.string(),
   },
   handler: async (ctx, args) => {
-    // const identity = await ctx.auth.getUserIdentity();
-    // if (!identity) {
-    //   throw new Error(`Not logged in`);
-    // }
-    // const { tokenIdentifier } = identity;
     const world = await ctx.db.get(args.worldId);
     if (!world) {
       throw new Error(`Invalid world ID: ${args.worldId}`);
     }
-    // const existingPlayer = world.players.find((p) => p.human === tokenIdentifier);
-    const existingPlayer = world.players.find((p) => p.human === DEFAULT_NAME);
+    const existingPlayer = world.players.find((p) => p.human === args.tokenIdentifier);
     if (!existingPlayer) {
       return;
     }
@@ -247,7 +232,17 @@ export const gameDescriptions = query({
     if (!worldMap) {
       throw new Error(`No map for world: ${args.worldId}`);
     }
-    return { worldMap, playerDescriptions, agentDescriptions };
+    return {
+      worldMap,
+      playerDescriptions,
+      // This query is public: list the safe fields, never the webhook or key fields.
+      agentDescriptions: agentDescriptions.map(({ agentId, identity, plan, type }) => ({
+        agentId,
+        identity,
+        plan,
+        type,
+      })),
+    };
   },
 });
 

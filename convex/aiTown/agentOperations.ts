@@ -22,18 +22,21 @@ export const agentRememberConversation = internalAction({
     agentId,
     conversationId,
     operationId: v.string(),
+    skipMemory: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    try {
-      await rememberConversation(
-        ctx,
-        args.worldId,
-        args.agentId as GameId<'agents'>,
-        args.playerId as GameId<'players'>,
-        args.conversationId as GameId<'conversations'>,
-      );
-    } catch (e: any) {
-      console.log(`[memory] Failed to remember conversation: ${e.message}`);
+    if (!args.skipMemory) {
+      try {
+        await rememberConversation(
+          ctx,
+          args.worldId,
+          args.agentId as GameId<'agents'>,
+          args.playerId as GameId<'players'>,
+          args.conversationId as GameId<'conversations'>,
+        );
+      } catch (e: any) {
+        console.log(`[memory] Failed to remember conversation: ${e.message}`);
+      }
     }
     await sleep(Math.random() * 1000);
     await ctx.runMutation(api.aiTown.main.sendInput, {
@@ -76,9 +79,18 @@ export const agentGenerateMessage = internalAction({
       console.log(`[task] Clearing stale task with invalid phase: ${agent.activeTask.phase}`);
       agent.activeTask = undefined;
     }
+    // The task lines are only for the agent being consulted and the requester.
+    const task = agent.activeTask;
+    const phaseWithConsultTarget =
+      task?.consultTarget === args.otherPlayerId ? task?.phase : undefined;
+    const phaseWithRequester = task?.requesterId === args.otherPlayerId ? task?.phase : undefined;
 
     // === SCRIPTED: Josh gives hardcoded reply when Ada consults him ===
-    if (otherAgent?.activeTask?.phase === 'consulting' && args.type === 'continue') {
+    if (
+      otherAgent?.activeTask?.phase === 'consulting' &&
+      otherAgent.activeTask.consultTarget === args.playerId &&
+      args.type === 'continue'
+    ) {
       console.log(`[task] Josh (${args.playerId}) giving scripted reply to Ada`);
       await ctx.runMutation(internal.aiTown.agent.agentSendMessage, {
         worldId: args.worldId,
@@ -94,7 +106,7 @@ export const agentGenerateMessage = internalAction({
     }
 
     // === SCRIPTED TASK: consulting phase — Ada asks, Josh replies, Ada leaves ===
-    if (agent.activeTask?.phase === 'consulting' && args.type === 'continue') {
+    if (task && phaseWithConsultTarget === 'consulting' && args.type === 'continue') {
       console.log(`[task] ${args.playerId} got reply from Josh, leaving with thanks`);
       await ctx.runMutation(internal.aiTown.agent.agentSendMessage, {
         worldId: args.worldId,
@@ -105,12 +117,14 @@ export const agentGenerateMessage = internalAction({
         messageUuid: args.messageUuid,
         leaveConversation: true,
         operationId: args.operationId,
+        startTask: { ...task, phase: 'reporting' },
       });
       return;
     }
 
     // === SCRIPTED TASK: reporting phase — Ada delivers hardcoded report, advance to followup ===
-    if (agent.activeTask?.phase === 'reporting' && args.type === 'start') {
+    // 'continue' is when the requester comes over and speaks first.
+    if (task && phaseWithRequester === 'reporting' && args.type !== 'leave') {
       console.log(`[task] ${args.playerId} delivering report, advancing to followup`);
       await ctx.runMutation(internal.aiTown.agent.agentSendMessage, {
         worldId: args.worldId,
@@ -122,17 +136,17 @@ export const agentGenerateMessage = internalAction({
         leaveConversation: false,
         operationId: args.operationId,
         startTask: {
-          requesterId: agent.activeTask.requesterId,
+          requesterId: task.requesterId,
           phase: 'followup',
-          consultTarget: agent.activeTask.consultTarget,
-          gatheredInfo: agent.activeTask.gatheredInfo,
+          consultTarget: task.consultTarget,
+          gatheredInfo: task.gatheredInfo,
         },
       });
       return;
     }
 
     // === SCRIPTED TASK: followup — human asks something else, Ada confirms ===
-    if (agent.activeTask?.phase === 'followup' && args.type === 'continue') {
+    if (phaseWithRequester === 'followup' && args.type === 'continue') {
       console.log(`[task] ${args.playerId} handling follow-up`);
       await ctx.runMutation(internal.aiTown.agent.agentSendMessage, {
         worldId: args.worldId,
@@ -148,7 +162,7 @@ export const agentGenerateMessage = internalAction({
     }
 
     // === SCRIPTED TASK: consulting start — Ada asks Josh the question ===
-    if (agent.activeTask?.phase === 'consulting' && args.type === 'start') {
+    if (phaseWithConsultTarget === 'consulting' && args.type === 'start') {
       console.log(`[task] ${args.playerId} asking Josh about ERP adjustment`);
       await ctx.runMutation(internal.aiTown.agent.agentSendMessage, {
         worldId: args.worldId,
@@ -163,12 +177,12 @@ export const agentGenerateMessage = internalAction({
       return;
     }
 
-    // === TASK TRIGGER: human talks to managed agent → start task (NO LLM call) ===
+    // === TASK TRIGGER: human talks to demo agent → start task (NO LLM call) ===
     const isHuman = !!otherPlayer.human;
-    const isManagedAgent = agent.type === 'managed';
+    const isDemoAgent = agent.type === 'demo';
     const hasNoTask = !agent.activeTask;
 
-    if (args.type === 'continue' && isHuman && isManagedAgent && hasNoTask) {
+    if (args.type === 'continue' && isHuman && isDemoAgent && hasNoTask) {
       console.log(`[task] Triggering task for ${args.playerId}`);
       await ctx.runMutation(internal.aiTown.agent.agentSendMessage, {
         worldId: args.worldId,
@@ -188,8 +202,8 @@ export const agentGenerateMessage = internalAction({
       return;
     }
 
-    // === Managed agent talking to human (no task) — hardcoded greeting, NO LLM ===
-    if (isManagedAgent && isHuman && args.type === 'start') {
+    // === Demo agent talking to human (no task) — hardcoded greeting, NO LLM ===
+    if (isDemoAgent && isHuman && args.type === 'start') {
       await ctx.runMutation(internal.aiTown.agent.agentSendMessage, {
         worldId: args.worldId,
         conversationId: args.conversationId,
@@ -203,7 +217,25 @@ export const agentGenerateMessage = internalAction({
       return;
     }
 
-    // === NORMAL (non-task) message generation — only for builtin agents ===
+    // === Any other demo turn — fixed line, a demo agent never calls a model ===
+    if (isDemoAgent) {
+      await ctx.runMutation(internal.aiTown.agent.agentSendMessage, {
+        worldId: args.worldId,
+        conversationId: args.conversationId,
+        agentId: args.agentId,
+        playerId: args.playerId,
+        text:
+          args.type === 'leave'
+            ? 'I have to go. Talk later!'
+            : "I'm a scripted demo. All I can do is check the pending logs.",
+        messageUuid: args.messageUuid,
+        leaveConversation: args.type === 'leave',
+        operationId: args.operationId,
+      });
+      return;
+    }
+
+    // === NORMAL (non-task) message generation ===
     let completionFn;
     switch (args.type) {
       case 'start':
@@ -218,13 +250,20 @@ export const agentGenerateMessage = internalAction({
       default:
         assertNever(args.type);
     }
-    const text = await completionFn(
-      ctx,
-      args.worldId,
-      args.conversationId as GameId<'conversations'>,
-      args.playerId as GameId<'players'>,
-      args.otherPlayerId as GameId<'players'>,
-    );
+    let text;
+    try {
+      text = await completionFn(
+        ctx,
+        args.worldId,
+        args.conversationId as GameId<'conversations'>,
+        args.playerId as GameId<'players'>,
+        args.otherPlayerId as GameId<'players'>,
+      );
+    } catch (e: any) {
+      // Still send something, or the agent stays silent until ACTION_TIMEOUT.
+      console.error(`Failed to generate message: ${e.message}`);
+      text = "I can't reach my model. Check ANTHROPIC_API_KEY in Convex.";
+    }
 
     await ctx.runMutation(internal.aiTown.agent.agentSendMessage, {
       worldId: args.worldId,

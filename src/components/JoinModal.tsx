@@ -4,6 +4,7 @@ import { api } from '../../convex/_generated/api';
 import { ConvexError } from 'convex/values';
 import { toast } from 'react-toastify';
 import { waitForInput } from '../hooks/sendInput';
+import { playerToken } from '../playerToken';
 
 const AVATARS = [
   { id: 'f1', label: '🟢' },
@@ -33,6 +34,7 @@ export default function JoinModal({ onClose }: { onClose: () => void }) {
         worldId: worldStatus.worldId,
         name: name.trim(),
         character,
+        tokenIdentifier: playerToken,
       });
       await waitForInput(convex, inputId);
       onClose();

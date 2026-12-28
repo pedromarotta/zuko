@@ -197,6 +197,16 @@ export class Conversation {
       if (agent) {
         agent.lastConversation = now;
         agent.toRemember = this.id;
+        // Back with the requester, the task ends here, whether or not the report was heard.
+        const task = agent.activeTask;
+        if (
+          task &&
+          (task.phase === 'reporting' || task.phase === 'followup') &&
+          this.participants.has(task.requesterId as GameId<'players'>)
+        ) {
+          console.log(`[task] ${agent.id} task ended in phase ${task.phase}`);
+          delete agent.activeTask;
+        }
       }
     }
     game.world.conversations.delete(this.id);

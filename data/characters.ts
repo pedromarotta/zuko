@@ -1,3 +1,4 @@
+import type { AgentType } from '../convex/aiTown/agentDescription';
 import { data as f1SpritesheetData } from './spritesheets/f1';
 import { data as f2SpritesheetData } from './spritesheets/f2';
 import { data as f3SpritesheetData } from './spritesheets/f3';
@@ -7,7 +8,26 @@ import { data as f6SpritesheetData } from './spritesheets/f6';
 import { data as f7SpritesheetData } from './spritesheets/f7';
 import { data as f8SpritesheetData } from './spritesheets/f8';
 
-export const Descriptions = [
+export const Descriptions: {
+  name: string;
+  character: string;
+  identity: string;
+  plan: string;
+  type?: AgentType;
+}[] = [
+  {
+    name: 'Ada',
+    character: 'f2',
+    identity: `Ada runs a scripted demo. Ask her to check the pending logs and she asks Josh, then reports back. Every line is fixed, and no ERP, email, calendar or Slack is touched.`,
+    plan: 'Run the scripted demo.',
+    type: 'demo',
+  },
+  {
+    name: 'Josh',
+    character: 'f5',
+    identity: `Josh works in finance. He is calm and precise, and people come to him when they are not sure how to book an adjustment.`,
+    plan: 'You want to help people get their numbers right.',
+  },
   // {
   //   name: 'Alex',
   //   character: 'f5',

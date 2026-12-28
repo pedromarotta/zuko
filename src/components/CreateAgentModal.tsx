@@ -28,7 +28,6 @@ export default function CreateAgentModal({ onClose }: { onClose: () => void }) {
   const [goal, setGoal] = useState('');
   const [webhookUrl, setWebhookUrl] = useState('');
   const [webhookAuthToken, setWebhookAuthToken] = useState('');
-  const [anthropicApiKey, setAnthropicApiKey] = useState('');
   const [managedAgentId, setManagedAgentId] = useState('');
   const [character, setCharacter] = useState('f1');
   const [creating, setCreating] = useState(false);
@@ -43,7 +42,7 @@ export default function CreateAgentModal({ onClose }: { onClose: () => void }) {
     (agentType === 'builtin'
       ? personality.trim()
       : agentType === 'managed'
-        ? anthropicApiKey.trim() && managedAgentId.trim()
+        ? managedAgentId.trim()
         : webhookUrl.trim());
 
   const handleCreate = async () => {
@@ -68,7 +67,6 @@ export default function CreateAgentModal({ onClose }: { onClose: () => void }) {
         webhookUrl: agentType === 'webhook' ? webhookUrl.trim() : undefined,
         webhookAuthToken:
           agentType === 'webhook' && webhookAuthToken.trim() ? webhookAuthToken.trim() : undefined,
-        anthropicApiKey: agentType === 'managed' ? anthropicApiKey.trim() : undefined,
         managedAgentId: agentType === 'managed' ? managedAgentId.trim() : undefined,
       });
       onClose();
@@ -157,17 +155,6 @@ export default function CreateAgentModal({ onClose }: { onClose: () => void }) {
         {agentType === 'managed' && (
           <>
             <div className="mb-3">
-              <label className="block text-xs text-gray-400 mb-1">Anthropic API Key</label>
-              <input
-                type="password"
-                value={anthropicApiKey}
-                onChange={(e) => setAnthropicApiKey(e.target.value)}
-                placeholder="sk-ant-..."
-                className="w-full rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none font-mono"
-                style={{ background: '#0d0f1a', border: '1px solid #2a2d3e' }}
-              />
-            </div>
-            <div className="mb-3">
               <label className="block text-xs text-gray-400 mb-1">Agent ID</label>
               <input
                 type="text"
@@ -183,8 +170,9 @@ export default function CreateAgentModal({ onClose }: { onClose: () => void }) {
               style={{ background: '#0d0f1a' }}
             >
               Paste your Managed Agent ID from{' '}
-              <span className="text-gray-300">console.anthropic.com</span>. Your agent&apos;s
-              tools, personality, and skills will work automatically in zukọ.
+              <span className="text-gray-300">console.anthropic.com</span>. zukọ uses its
+              system prompt and model, with the ANTHROPIC_API_KEY set in Convex. Its tools and
+              skills are not run yet.
             </div>
           </>
         )}
@@ -218,7 +206,8 @@ export default function CreateAgentModal({ onClose }: { onClose: () => void }) {
               style={{ background: '#0d0f1a' }}
             >
               Your endpoint receives POST with context and returns{' '}
-              <code className="text-gray-300">{`{ text }`}</code>
+              <code className="text-gray-300">{`{ text }`}</code>. Convex makes the call, so the URL
+              must be reachable from your Convex deployment.
             </div>
           </>
         )}

@@ -1,7 +1,8 @@
 import { ObjectType, v } from 'convex/values';
 import { GameId, agentId, parseGameId } from './ids';
 
-export type AgentType = 'builtin' | 'webhook' | 'managed';
+// 'demo' agents run the scripted ERP task and never call a model.
+export type AgentType = 'builtin' | 'webhook' | 'managed' | 'demo';
 
 export class AgentDescription {
   agentId: GameId<'agents'>;
@@ -38,6 +39,7 @@ export const serializedAgentDescription = {
   type: v.optional(v.string()),
   webhookUrl: v.optional(v.string()),
   webhookAuthToken: v.optional(v.string()),
+  // No longer collected. Kept so worlds that already stored a key still load.
   anthropicApiKey: v.optional(v.string()),
   managedAgentId: v.optional(v.string()),
 };

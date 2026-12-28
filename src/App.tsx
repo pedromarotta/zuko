@@ -6,6 +6,7 @@ import { useState, useCallback } from 'react';
 import { useMutation, useQuery } from 'convex/react';
 import { api } from '../convex/_generated/api';
 import { useServerGame } from './hooks/serverGame.ts';
+import { playerToken } from './playerToken.ts';
 
 export default function Home() {
   const [showCreateAgent, setShowCreateAgent] = useState(false);
@@ -14,9 +15,8 @@ export default function Home() {
   const worldStatus = useQuery(api.world.defaultWorldStatus);
   const worldId = worldStatus?.worldId;
   const game = useServerGame(worldId);
-  const humanTokenIdentifier = useQuery(api.world.userStatus, worldId ? { worldId } : 'skip');
   const userPlayerId =
-    game && [...game.world.players.values()].find((p) => p.human === humanTokenIdentifier)?.id;
+    game && [...game.world.players.values()].find((p) => p.human === playerToken)?.id;
   const isPlaying = !!userPlayerId;
 
   const playerName = userPlayerId
@@ -27,7 +27,7 @@ export default function Home() {
 
   const handleLeave = useCallback(() => {
     if (!worldId) return;
-    void leave({ worldId });
+    void leave({ worldId, tokenIdentifier: playerToken });
   }, [worldId, leave]);
 
   return (

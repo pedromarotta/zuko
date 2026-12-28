@@ -117,6 +117,8 @@ export const agentInputs = {
       if (args.startTask) {
         console.log(`[task] Agent ${agentId} starting task, phase: ${args.startTask.phase}`);
         agent.activeTask = args.startTask;
+        // An old activity would make the task skip its 'checking ERP logs' step.
+        delete player.activity;
       }
       return null;
     },
@@ -152,6 +154,7 @@ export const agentInputs = {
           agentId: agentId,
           identity: description.identity,
           plan: description.plan,
+          type: description.type,
         }),
       );
       return { agentId };
@@ -166,7 +169,6 @@ export const agentInputs = {
       type: v.optional(v.string()),
       webhookUrl: v.optional(v.string()),
       webhookAuthToken: v.optional(v.string()),
-      anthropicApiKey: v.optional(v.string()),
       managedAgentId: v.optional(v.string()),
     },
     handler: (game, now, args) => {
@@ -198,7 +200,6 @@ export const agentInputs = {
           type: args.type,
           webhookUrl: args.webhookUrl,
           webhookAuthToken: args.webhookAuthToken,
-          anthropicApiKey: args.anthropicApiKey,
           managedAgentId: args.managedAgentId,
         }),
       );

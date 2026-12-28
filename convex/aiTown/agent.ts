@@ -74,6 +74,7 @@ export class Agent {
       console.log(`Timing out ${JSON.stringify(this.inProgressOperation)}`);
       delete this.inProgressOperation;
     }
+    const type = game.agentDescriptions.get(this.id)?.type;
     const conversation = game.world.playerConversation(player);
     const member = conversation?.participants.get(player.id);
 
@@ -85,25 +86,14 @@ export class Agent {
     }
     // Check to see if we have a conversation we need to remember.
     if (this.toRemember) {
-      // Advance task phases on conversation end.
-      if (this.activeTask) {
-        if (this.activeTask.phase === 'consulting') {
-          console.log(`[task] ${this.id} done consulting → reporting`);
-          this.activeTask.phase = 'reporting';
-        } else if (this.activeTask.phase === 'reporting') {
-          console.log(`[task] ${this.id} report delivered → followup`);
-          this.activeTask.phase = 'followup';
-        } else if (this.activeTask.phase === 'followup') {
-          console.log(`[task] ${this.id} task complete`);
-          delete this.activeTask;
-        }
-      }
       console.log(`Agent ${this.id} remembering conversation ${this.toRemember}`);
       this.startOperation(game, now, 'agentRememberConversation', {
         worldId: game.worldId,
         playerId: this.playerId,
         agentId: this.id,
         conversationId: this.toRemember,
+        // Only the built-in brain reads memories.
+        skipMemory: type === 'demo' || type === 'webhook' || type === 'managed',
       });
       delete this.toRemember;
       return;
@@ -113,9 +103,9 @@ export class Agent {
     if (this.activeTask && !conversation) {
       const task = this.activeTask;
       console.log(`[task-tick] Agent ${this.id} has task phase=${task.phase} requester=${task.requesterId}`);
-      // Clean up stale tasks (requester left, or invalid phase from old code)
+      // Clean up stale tasks (requester left, or a phase that can't exist outside a conversation)
       const requester = game.world.players.get(task.requesterId as GameId<'players'>);
-      const validPhases = ['working', 'consulting', 'reporting', 'followup'];
+      const validPhases = ['working', 'consulting', 'reporting'];
       if (!requester || !validPhases.includes(task.phase)) {
         console.log(`[task] ${this.id} clearing stale task (phase=${task.phase}, requester exists=${!!requester})`);
         delete this.activeTask;
@@ -142,7 +132,7 @@ export class Agent {
           return; // Wait for activity to finish.
         }
         if (activityDone && !task.consultTarget) {
-          // Activity done. Find nearest non-human agent (Josh).
+          // Activity done. Find Josh, or the nearest non-human agent if he isn't here.
           player.activity = undefined;
           const freeAgents = [...game.world.agents.values()]
             .filter((a) => a.id !== this.id)
@@ -151,12 +141,18 @@ export class Agent {
               return p && !p.human;
             });
           if (freeAgents.length > 0) {
-            const nearest = freeAgents
+            const byDistance = freeAgents
               .map((a) => ({ a, p: game.world.players.get(a.playerId)! }))
-              .sort((a, b) => distance(player.position, a.p.position) - distance(player.position, b.p.position))[0];
-            task.consultTarget = nearest.p.id;
+              .sort((a, b) => distance(player.position, a.p.position) - distance(player.position, b.p.position));
+            const target =
+              byDistance.find(({ p }) => game.playerDescriptions.get(p.id)?.name === 'Josh') ??
+              byDistance[0];
+            task.consultTarget = target.p.id;
             task.phase = 'consulting';
-            console.log(`[task] ${this.id} → consulting ${nearest.p.id}`);
+            console.log(`[task] ${this.id} → consulting ${target.p.id}`);
+          } else {
+            console.log(`[task] ${this.id} has nobody to consult, dropping task`);
+            delete this.activeTask;
           }
           return;
         }
@@ -194,8 +190,6 @@ export class Agent {
         }
         return;
       }
-
-      // followup phase: just wait — handled in conversation flow
       return;
     }
 
@@ -218,8 +212,12 @@ export class Agent {
       const otherPlayer = game.world.players.get(otherPlayerId)!;
       if (member.status.kind === 'invited') {
         // Accept a conversation with another agent with some probability and with
-        // a human unconditionally.
-        if (otherPlayer.human || Math.random() < INVITE_ACCEPT_PROBABILITY) {
+        // a human, or an agent consulting us for its task, unconditionally.
+        const inviter = [...game.world.agents.values()].find((a) => a.playerId === otherPlayerId);
+        const consultingUs =
+          inviter?.activeTask?.phase === 'consulting' &&
+          inviter.activeTask.consultTarget === player.id;
+        if (otherPlayer.human || consultingUs || Math.random() < INVITE_ACCEPT_PROBABILITY) {
           console.log(`Agent ${player.id} accepting invite from ${otherPlayer.id}`);
           conversation.acceptInvite(game, player);
           // Stop moving so we can start walking towards the other player.
@@ -298,7 +296,9 @@ export class Agent {
         }
         // See if the conversation has been going on too long and decide to leave.
         const tooLongDeadline = started + MAX_CONVERSATION_DURATION;
-        if (tooLongDeadline < now || conversation.numMessages > MAX_CONVERSATION_MESSAGES) {
+        const tooManyMessages =
+          !otherPlayer.human && conversation.numMessages > MAX_CONVERSATION_MESSAGES;
+        if (tooLongDeadline < now || tooManyMessages) {
           console.log(`${player.id} leaving conversation with ${otherPlayer.id}.`);
           const messageUuid = crypto.randomUUID();
           conversation.setIsTyping(now, player, messageUuid);
@@ -315,6 +315,10 @@ export class Agent {
         }
         // Wait for the awkward deadline if we sent the last message.
         if (conversation.lastMessage.author === player.id) {
+          // Don't talk over a silent human. The demo script always needs an answer to move on.
+          if (type === 'demo' || otherPlayer.human) {
+            return;
+          }
           const awkwardDeadline = conversation.lastMessage.timestamp + AWKWARD_CONVERSATION_TIMEOUT;
           if (now < awkwardDeadline) {
             return;

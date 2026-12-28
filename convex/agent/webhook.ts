@@ -14,7 +14,6 @@ export interface WebhookContext {
     name: string;
   };
   conversationHistory: { author: string; text: string }[];
-  memories: string[];
 }
 
 export async function callWebhook(

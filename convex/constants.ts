@@ -40,7 +40,7 @@ export const AWKWARD_CONVERSATION_TIMEOUT = 3_000; // fast for demo
 export const MAX_CONVERSATION_DURATION = 10 * 60_000; // more time locally
 // export const MAX_CONVERSATION_DURATION = 2 * 60_000;
 
-// Leave a conversation if it has more than 8 messages;
+// Leave a conversation with another agent if it has more than 8 messages;
 export const MAX_CONVERSATION_MESSAGES = 8;
 
 // Wait for 1s after sending an input to the engine. We can remove this

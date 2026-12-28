@@ -30,8 +30,10 @@ async function run() {
   const { worldId } = await getWorldState();
 
   const world = await getPlayers(worldId);
-  const adaPlayer = world.players.find((p: any) => p.id === 'p:13820');
-  const adaAgent = world.agents.find((a: any) => a.playerId === 'p:13820');
+  const { playerDescriptions } = await client.query(api.world.gameDescriptions, { worldId });
+  const adaId = playerDescriptions.find((d) => d.name === 'Ada')?.playerId;
+  const adaPlayer = world.players.find((p: any) => p.id === adaId);
+  const adaAgent = world.agents.find((a: any) => a.playerId === adaId);
   if (!adaPlayer || !adaAgent) { console.log('FAIL: Ada not found'); return; }
   if (adaAgent.activeTask) { console.log('SKIP: Ada has active task'); return; }
 
@@ -89,7 +91,7 @@ async function run() {
   for (let i = 0; i < 40; i++) {
     await sleep(1500);
     w = await getPlayers(worldId);
-    const ada = w.agents.find((a: any) => a.playerId === 'p:13820');
+    const ada = w.agents.find((a: any) => a.playerId === adaId);
     const phase = ada?.activeTask?.phase;
 
     // Auto-accept invites

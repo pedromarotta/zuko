@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import PixiGame from './PixiGame.tsx';
 
 import { useElementSize } from 'usehooks-ts';
@@ -11,6 +11,7 @@ import { useHistoricalTime } from '../hooks/useHistoricalTime.ts';
 import { DebugTimeManager } from './DebugTimeManager.tsx';
 import { GameId } from '../../convex/aiTown/ids.ts';
 import { useServerGame } from '../hooks/serverGame.ts';
+import { playerToken } from '../playerToken.ts';
 
 export const SHOW_DEBUG_UI = !!import.meta.env.VITE_SHOW_DEBUG_UI;
 
@@ -35,6 +36,23 @@ export default function Game() {
 
   const scrollViewRef = useRef<HTMLDivElement>(null);
 
+  // Open the panel when someone invites us, the Accept button is in there.
+  const me = game && [...game.world.players.values()].find((p) => p.human === playerToken);
+  const conversation = me && game.world.playerConversation(me);
+  const partnerId = conversation && [...conversation.participants.keys()].find((p) => p !== me.id);
+  useEffect(() => {
+    if (partnerId) setSelectedElement({ kind: 'player', id: partnerId });
+  }, [partnerId]);
+
+  if (worldStatus === null) {
+    return (
+      <div className="absolute inset-0 flex items-center justify-center p-4 text-center text-white">
+        <p>
+          No world yet. Run: <code>npx convex run init</code>
+        </p>
+      </div>
+    );
+  }
   if (!worldId || !engineId || !game) {
     return null;
   }
