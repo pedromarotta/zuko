@@ -5,7 +5,8 @@
 import { ConvexHttpClient } from 'convex/browser';
 import { api, internal } from '../convex/_generated/api';
 
-const CONVEX_URL = process.env.VITE_CONVEX_URL || 'https://agile-newt-102.convex.cloud';
+const CONVEX_URL = process.env.VITE_CONVEX_URL;
+if (!CONVEX_URL) throw new Error('Set VITE_CONVEX_URL to your Convex deployment');
 const client = new ConvexHttpClient(CONVEX_URL);
 
 async function sleep(ms: number) {
